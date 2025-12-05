@@ -3,370 +3,293 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🎄 Snooks' Christmas Date Calendar 🎁</title>
-    <!-- Tailwind CSS CDN -->
+    <title>🎄 Snooks' Christmas Date Calendar 🎅</title>
+    <!-- Load Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Inter Font -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- Load FireBase -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, getDocs, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables exposed to the window
+        window.firebase = {
+            initializeApp,
+            getAuth,
+            signInAnonymously,
+            signInWithCustomToken,
+            onAuthStateChanged,
+            getFirestore,
+            doc,
+            setDoc,
+            onSnapshot,
+            collection,
+            getDocs,
+            setLogLevel
+        };
+    </script>
     <style>
-        :root {
-            --christmas-red: #c53030;
-            --christmas-green: #38a169;
-            --christmas-gold: #f6e05e;
-        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Mountains+of+Christmas:wght@400;700&display=swap');
         body {
             font-family: 'Inter', sans-serif;
-            background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
-            min-height: 100vh;
+            background-color: #f7fafc; /* Light snowy background */
+            background: linear-gradient(180deg, #e0f2fe 0%, #f7fafc 100%);
         }
-        .date-card {
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-            transition: transform 0.2s;
-        }
-        .date-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        .christmas-title {
+            font-family: 'Mountains of Christmas', cursive;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
         }
         .progress-bar {
             transition: width 0.5s ease-in-out;
-            background: linear-gradient(90deg, #d69e2e, #f6ad55, #d69e2e);
-            background-size: 200% 100%;
-            animation: shimmer 5s infinite;
         }
-        @keyframes shimmer {
-            0% { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
+        .date-card {
+            transition: transform 0.2s, box-shadow 0.2s;
         }
-        .checkbox-custom {
-            cursor: pointer;
+        .date-card.completed {
+            background-color: #d1fae5; /* Light green for completed */
+            border-left: 10px solid #10b981; /* Green stripe */
+            opacity: 0.8;
+        }
+        .date-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(252, 165, 165, 0.5); /* Soft red shadow on hover */
+        }
+        /* Custom Checkbox Style (looks like a gift tag) */
+        .custom-checkbox {
+            appearance: none;
             width: 2rem;
             height: 2rem;
-            border: 3px solid var(--christmas-red);
-            transition: all 0.3s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            min-width: 2rem;
+            border: 3px solid #ef4444; /* Red border */
+            border-radius: 0.5rem;
+            cursor: pointer;
+            position: relative;
+            background-color: #fef2f2; /* Light background */
+        }
+        .custom-checkbox:checked {
+            background-color: #10b981; /* Green fill when checked */
+            border-color: #059669;
+        }
+        .custom-checkbox:checked::after {
+            content: '✅';
             font-size: 1.5rem;
-        }
-        .checkbox-custom.checked {
-            background-color: var(--christmas-green);
-            border-color: var(--christmas-green);
-            transform: scale(1.05);
-        }
-        /* Modal Backdrop */
-        .modal-backdrop {
-            background-color: rgba(189, 30, 30, 0.7); /* Reddish overlay */
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
         }
     </style>
 </head>
-<body class="p-4 md:p-8">
+<body class="p-4 md:p-8 min-h-screen">
 
     <div id="app" class="max-w-4xl mx-auto">
-        <!-- Header & Progress Tracker -->
-        <header class="text-center mb-8 p-6 bg-white rounded-xl shadow-lg border-b-4 border-red-600">
-            <h1 class="text-4xl font-extrabold text-red-600 mb-2">
-                Snooks' Christmas Adventure 2025! ✨
+        <!-- Header and Progress Tracker -->
+        <header class="text-center mb-8 p-4 bg-white/90 backdrop-blur-sm rounded-xl shadow-xl border-t-4 border-red-500">
+            <h1 class="christmas-title text-4xl md:text-5xl font-bold text-red-600 mb-2 flex items-center justify-center">
+                🎁 Snooks' 2025 Christmas Dates! ❄️
             </h1>
-            <p class="text-xl text-green-700 font-semibold mb-4">
-                Tracking our festive progress... 🎅
-            </p>
+            <p class="text-gray-700 font-semibold mb-3">Our Holiday Date Night Progress:</p>
 
             <!-- Progress Bar -->
-            <div class="w-full bg-gray-200 rounded-full h-8 overflow-hidden">
-                <div id="progress-bar" class="progress-bar h-full rounded-full flex items-center justify-center text-white text-lg font-bold" style="width: 0%">
-                    <span id="progress-text">0% Complete</span>
+            <div class="w-full bg-gray-200 rounded-full h-4 relative overflow-hidden shadow-inner">
+                <div id="progress-bar" class="progress-bar h-4 rounded-full bg-green-500 flex items-center justify-center" style="width: 0%">
+                    <span id="progress-text" class="text-xs font-bold text-white mix-blend-difference">0% Complete</span>
                 </div>
             </div>
+            <p id="loading-status" class="mt-2 text-sm text-gray-500">Connecting to Santa's database...</p>
         </header>
 
-        <!-- Date List Container -->
-        <div id="date-list" class="space-y-6">
-            <!-- Dates will be populated here by JavaScript -->
+        <!-- Calendar Dates Container -->
+        <div id="calendar-container" class="space-y-6">
+            <!-- Dates will be dynamically inserted here -->
         </div>
 
-        <!-- Grand Finale Button -->
-        <div class="text-center mt-12 mb-20">
-            <button id="finale-button"
-                class="px-10 py-4 bg-red-600 text-white font-bold text-2xl rounded-full transition duration-300 transform hover:scale-105 hover:bg-red-700 shadow-xl border-4 border-yellow-300 tracking-wider">
-                Click here 💌
+        <!-- Final Message Button -->
+        <div class="mt-12 text-center">
+            <button id="final-button" class="px-8 py-4 text-xl font-extrabold rounded-full bg-yellow-400 text-red-800 shadow-2xl hover:bg-yellow-500 transition duration-300 transform hover:scale-105" onclick="window.app.showFinalMessage()">
+                Click here
             </button>
+            <div id="final-message" class="mt-4 text-4xl md:text-6xl text-red-600 christmas-title font-bold hidden">
+                Merry Christmas Snooks!! ❤️
+            </div>
         </div>
 
-        <!-- Custom Message Modal -->
-        <div id="modal-message" class="hidden fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4">
-            <div class="bg-white p-10 rounded-3xl shadow-2xl text-center max-w-lg w-full transform transition-all scale-100 border-8 border-green-700">
-                <p class="text-6xl mb-4 animate-pulse">🎁🎄❤️</p>
-                <h2 class="text-5xl font-extrabold text-red-600 mb-6">
-                    MERRY CHRISTMAS SNOOKS!!
-                </h2>
-                <p class="text-xl text-gray-700 mb-8">
-                    You're the best date and the most wonderful person. Love you!
-                </p>
-                <button onclick="document.getElementById('modal-message').classList.add('hidden')"
-                        class="px-6 py-2 bg-green-700 text-white font-semibold rounded-lg hover:bg-green-800 transition">
-                    Close the Magic
-                </button>
+        <!-- Custom Modal for Alerts (replacing alert()) -->
+        <div id="modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+            <div class="bg-white p-6 rounded-lg shadow-2xl max-w-sm w-full text-center border-t-4 border-red-500">
+                <p id="modal-text" class="text-lg font-semibold text-gray-800 mb-4">Error message.</p>
+                <button onclick="document.getElementById('modal').classList.add('hidden')" class="px-4 py-2 bg-red-500 text-white font-bold rounded hover:bg-red-600">Close</button>
             </div>
         </div>
     </div>
 
-    <!-- Firebase SDK Imports -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot, getDoc, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        // Set log level to see Firebase operations in the console (useful for debugging)
-        setLogLevel('Debug');
-
-        // --- GLOBAL CONFIG & INITIALIZATION ---
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-christmas-app-id';
-        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
-
-        let app, db, auth;
-        let userId = null;
-        let isAuthReady = false;
-
-        const dateData = [
-            { id: '12-05', date: 'Friday (12/5) 🥂', activities: [
-                'Drinks at Lillie Victorian Establishment (6:45 PM)',
-                'Drunk Exploration Union Square Holiday Market (8 PM)',
-                'Dinner at Tucci (9:30 PM)'
-            ]},
-            { id: '12-06', date: 'Saturday (12/6) 🏈🎉', activities: [
-                'Brunch at Buvette (12 PM)',
-                'SEC Championship Game! #GoDawgs (3:30 PM)',
-                'Christmas Holiday Party!'
-            ]},
-            { id: '12-07', date: 'Sunday (12/7) 🎬🍽️', activities: [
-                'Shopping (12 PM)',
-                'Movie 1 (4 PM)',
-                'Chef Tyler Dinner (Ryan Sous Chef) (6 PM)',
-                'Movie 2 (8:30 PM)'
-            ]},
-            { id: '12-09', date: 'Tuesday (12/9) 💪🥞', activities: [
-                'Morning Workout Date (7 AM)',
-                'Stumptown Breakfast (8 AM)'
-            ]},
-            { id: '12-11', date: 'Thursday (12/11) 🍸🌟 (Logan in attendance)', activities: [
-                'Drinks (& Optional Dinner) @ Marlton Hotel (9:30 PM)',
-                'Miracle on Eight Avenue'
-            ]},
-            { id: '12-12', date: 'Friday (12/12) 🎭🍜', activities: [
-                'Drinks at Jolly Bar (Optional)',
-                'Great Gatsby Broadway (7 PM)',
-                'Dinner: Chinese Tuxedo (10:30 PM)'
-            ]},
-            { id: '12-13', date: 'Saturday (12/13) ⛸️❄️', activities: [
-                'Brunch at Jack & Charlies (12 PM)',
-                'Bryant Park Ice Skating & Holiday Village (3 PM)'
-            ]},
-            { id: '12-14', date: 'Sunday (12/14) 🍿🍴', activities: [
-                'Watermark Christmas Village (1 PM)',
-                'Metro Private Cinema (5 PM)',
-                'Dinner: Option A: Eat at Cinema Restaurant following movie',
-                'Dinner: Option B: Order Ramen'
-            ]},
-            { id: '12-16', date: 'Tuesday (12/16) 🏋️‍♀️🍳', activities: [
-                'Morning workout Date (7 AM)',
-                'Travelers breakfast (8 AM)'
-            ]},
-            { id: '12-18', date: 'Thursday (12/18) 🎁🍽️', activities: [
-                'Breakfast at Travelers',
-                'Christmas Dinner at Hawksmoor NYC (10:15 PM)',
-                'XMAS PRESENT EXCHANGE!!!'
-            ]}
-        ];
-        
-        // Firestore Document Reference for persistent storage
-        const getDatesDocRef = () => {
-            if (!db || !userId) return null;
-            // Private data storage path: /artifacts/{appId}/users/{userId}/christmas_dates/status
-            return doc(db, `artifacts/${appId}/users/${userId}/christmas_dates`, 'status');
-        };
-
-        // --- UI RENDER FUNCTIONS ---
-
-        // Function to create the HTML element for a single date card
-        const createDateCard = (dateObj, isCompleted) => {
-            const dateCard = document.createElement('div');
-            dateCard.className = `date-card bg-white p-6 rounded-xl border-l-8 ${isCompleted ? 'border-green-600 opacity-75' : 'border-red-600'}`;
-            dateCard.setAttribute('data-id', dateObj.id);
-
-            // Date Header and Checkbox Container
-            const header = document.createElement('div');
-            header.className = 'flex justify-between items-center mb-4';
-
-            const title = document.createElement('h2');
-            title.className = 'text-2xl font-bold text-gray-800';
-            title.innerHTML = dateObj.date;
-
-            const checkboxContainer = document.createElement('div');
-            checkboxContainer.className = `checkbox-custom rounded-full ${isCompleted ? 'checked' : ''}`;
-            checkboxContainer.innerHTML = isCompleted ? '✅' : '🔴';
-            checkboxContainer.onclick = () => toggleDateCompletion(dateObj.id, !isCompleted);
-
-            header.appendChild(title);
-            header.appendChild(checkboxContainer);
-
-            // Activities List
-            const activityList = document.createElement('ul');
-            activityList.className = 'list-inside text-gray-600 space-y-2 text-lg';
+    <script>
+        const app = {
+            db: null,
+            auth: null,
+            appId: typeof __app_id !== 'undefined' ? __app_id : 'default-app-id',
+            scheduleRef: null,
+            // 10 total dates
+            dateSchedule: [
+                { id: '12-05', date: 'Friday (12/5) 🥂', activities: ['Drinks at Lillie Victorian Estbalishment (6:45 PM)', 'Drunk Explortation Union Square Holiday Market (8 pm) 🎄', 'Dinner at Tucci (930 pm)'] },
+                { id: '12-06', date: 'Saturday (12/6) 🏈', activities: ['Brunch at Buvette (12 pm)', 'SEC Championship Game! #GoDawgs (3:30pm) 🐾', 'Christmas Holiday Party! 🥳'] },
+                { id: '12-07', date: 'Sunday (12/7) 🎬', activities: ['Shopping (12 pm)', 'Movie 1 (4 PM)', 'Chef Tyler Dinner (Ryan Sous Chef) (6 pm) 👨‍🍳', 'Movie 2 (830 pm)'] },
+                { id: '12-09', date: 'Tuesday (12/9) 💪', activities: ['Morning Workout Date (7 am)', 'Stumptown Breakfast (8 AM) ☕'] },
+                { id: '12-11', date: 'Thursday (12/11) ✨', activities: ['*Logan in attendance*', 'Drinks (& Optional Dinner) @ Marlton Hotel (9:30 PM) 🍸', 'Miracle on Eight Avenue'] },
+                { id: '12-12', date: 'Friday (12/12) 🎭', activities: ['Drinks at Jolly Bar (Optional)', 'Great Gatsby Broadway (7 pm) 🎩', 'Dinner: Chinese Tuxedo (10:30 pm) 🥡'] },
+                { id: '12-13', date: 'Saturday (12/13) ⛸️', activities: ['Brunch at Jack & Charlies (12 pm)', 'Bryant Park Ice Skating & Holiday Village (3 pm) ❄️'] },
+                { id: '12-14', date: 'Sunday (12/14) 🍿', activities: ['Watermark Christmas Village (1 pm)', 'Metro Private Cinema (5 pm)', 'Dinner: Option A: Eat at Cinema Restaurant following movie', 'Dinner: Option B: Order Ramen 🍜'] },
+                { id: '12-16', date: 'Tuesday (12/16) 🍳', activities: ['Morning workout Date (7 am)', 'Travelers breakfast (8 AM) 🥓'] },
+                { id: '12-18', date: 'Thursday (12/18) 🎁', activities: ['Breakfast at Travelers', 'Christmas Dinner at Hawksmoor NYC (10:15pm) 🍽️', 'XMAS PRESENT EXCHANGE!!!'] }
+            ],
+            completionStatus: {},
             
-            dateObj.activities.forEach(activity => {
-                const listItem = document.createElement('li');
-                listItem.className = 'flex items-start';
-                listItem.innerHTML = `<span class="mr-2 text-xl text-yellow-500">🌟</span> ${activity}`;
-                activityList.appendChild(listItem);
-            });
-
-            dateCard.appendChild(header);
-            dateCard.appendChild(activityList);
-            return dateCard;
-        };
-
-        // Renders all dates based on the completion status object
-        const renderDates = (completionStatus = {}) => {
-            const dateListContainer = document.getElementById('date-list');
-            dateListContainer.innerHTML = ''; // Clear previous content
-
-            let completedCount = 0;
-            const totalCount = dateData.length;
-
-            dateData.forEach(dateObj => {
-                const isCompleted = !!completionStatus[dateObj.id];
-                if (isCompleted) {
-                    completedCount++;
-                }
-                dateListContainer.appendChild(createDateCard(dateObj, isCompleted));
-            });
-            
-            // Update Progress Bar
-            updateProgress(completedCount, totalCount);
-        };
-
-        // Updates the visual progress bar and text
-        const updateProgress = (completed, total) => {
-            const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
-            const progressBar = document.getElementById('progress-bar');
-            const progressText = document.getElementById('progress-text');
-            
-            progressBar.style.width = `${percentage}%`;
-            progressText.textContent = `${percentage}% Complete (${completed}/${total} Dates) 🎁`;
-            
-            // Optional: Change text color for better contrast at low width
-            if (percentage < 30) {
-                 progressBar.classList.add('justify-start');
-                 progressBar.classList.add('pl-3');
-                 progressText.classList.remove('text-white');
-                 progressText.classList.add('text-gray-800');
-            } else {
-                 progressBar.classList.remove('justify-start');
-                 progressBar.classList.remove('pl-3');
-                 progressText.classList.add('text-white');
-                 progressText.classList.remove('text-gray-800');
-            }
-        };
-
-        // --- FIREBASE / DATA LOGIC ---
-
-        const toggleDateCompletion = async (dateId, newStatus) => {
-            if (!isAuthReady || !userId) {
-                console.error("Authentication not ready. Cannot update Firestore.");
-                return;
-            }
-
-            const docRef = getDatesDocRef();
-            if (!docRef) return;
-
-            try {
-                // Fetch current status to ensure we only update the specific field
-                const docSnap = await getDoc(docRef);
-                const currentData = docSnap.exists() ? docSnap.data() : {};
-                
-                // Set the specific date's status in the map
-                currentData[dateId] = newStatus;
-                
-                // Write the full map back to Firestore
-                await setDoc(docRef, currentData);
-                console.log(`Date ${dateId} status updated to ${newStatus}`);
-
-            } catch (e) {
-                console.error("Error updating document: ", e);
-            }
-        };
-
-        const setupFirestoreListener = () => {
-            if (!isAuthReady || !userId) {
-                console.warn("Skipping Firestore listener setup: Auth or UserID is missing.");
-                return;
-            }
-            
-            const docRef = getDatesDocRef();
-            if (!docRef) return;
-
-            // Real-time listener for the dates status document
-            onSnapshot(docRef, (docSnap) => {
-                if (docSnap.exists()) {
-                    // Firestore data is the map of { 'dateId': true/false, ... }
-                    renderDates(docSnap.data());
-                } else {
-                    // Document doesn't exist yet, initialize with an empty map (0% complete)
-                    renderDates({});
-                }
-            }, (error) => {
-                console.error("Error getting real-time document updates:", error);
-            });
-        };
-
-        // --- CORE APPLICATION SETUP ---
-
-        const initApp = async () => {
-            try {
-                app = initializeApp(firebaseConfig);
-                db = getFirestore(app);
-                auth = getAuth(app);
-                
-                // Sign In using the provided token or anonymously
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                // Wait for auth state to be confirmed
-                onAuthStateChanged(auth, (user) => {
-                    if (user) {
-                        userId = user.uid;
-                        isAuthReady = true;
-                        // Once authenticated, setup the real-time data listener
-                        setupFirestoreListener();
-                        console.log("Firebase Auth Ready. User ID:", userId);
-                    } else {
-                        // Signed out or Anonymous sign-in failed (shouldn't happen with the token)
-                        userId = null;
-                        isAuthReady = true; // Still mark as ready to render initial UI
-                        renderDates({});
-                        console.log("User is signed out or anonymous auth failed.");
+            initFirebase: async function() {
+                try {
+                    const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+                    if (Object.keys(firebaseConfig).length === 0) {
+                        console.error("Firebase config not found.");
+                        this.updateLoadingStatus("Error: Firebase config missing. Status will not be saved.");
+                        return;
                     }
-                });
 
-            } catch (error) {
-                console.error("Firebase initialization failed:", error);
-                isAuthReady = true;
-                renderDates({}); // Render without persistence if initialization fails
+                    const { initializeApp, getAuth, signInWithCustomToken, signInAnonymously, getFirestore, doc } = window.firebase;
+                    const appInstance = initializeApp(firebaseConfig);
+                    this.db = getFirestore(appInstance);
+                    this.auth = getAuth(appInstance);
+                    
+                    // Public path for the shared calendar
+                    const collectionPath = `artifacts/${this.appId}/public/data/snooks_calendar`;
+                    this.scheduleRef = doc(this.db, collectionPath, 'schedule_status');
+
+                    const token = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                    if (token) {
+                        await signInWithCustomToken(this.auth, token);
+                        this.updateLoadingStatus("Signed in successfully. Loading calendar...");
+                    } else {
+                        await signInAnonymously(this.auth);
+                        this.updateLoadingStatus("Signed in anonymously. Loading calendar...");
+                    }
+
+                    this.loadData();
+
+                } catch (error) {
+                    console.error("Error during Firebase initialization or sign-in:", error);
+                    this.updateLoadingStatus(`Error connecting to database: ${error.message}. Status will not be saved.`);
+                }
+            },
+
+            loadData: function() {
+                if (!this.scheduleRef) return;
+
+                const { onSnapshot } = window.firebase;
+
+                // Listen for real-time updates to the document
+                onSnapshot(this.scheduleRef, (docSnap) => {
+                    this.completionStatus = docSnap.exists() ? docSnap.data().status || {} : {};
+                    this.renderCalendar();
+                    this.calculateProgress();
+                    this.updateLoadingStatus("Calendar is loaded and in sync! Happy dating! ❤️");
+                }, (error) => {
+                    console.error("Error listening to Firestore:", error);
+                    this.updateLoadingStatus(`Error syncing data: ${error.message}.`);
+                });
+            },
+
+            renderCalendar: function() {
+                const container = document.getElementById('calendar-container');
+                container.innerHTML = '';
+                
+                this.dateSchedule.forEach(date => {
+                    const isCompleted = this.completionStatus[date.id] === true;
+                    
+                    const dateCard = document.createElement('div');
+                    dateCard.className = `date-card p-6 rounded-xl shadow-lg border-2 border-red-300 transition duration-300 flex flex-col md:flex-row justify-between items-start md:items-center ${isCompleted ? 'completed border-green-500' : 'bg-white border-red-500'}`;
+                    
+                    // Date & Activities Content
+                    let activitiesHtml = date.activities.map(activity => 
+                        `<li class="list-disc ml-4 text-gray-700">${activity}</li>`
+                    ).join('');
+
+                    dateCard.innerHTML = `
+                        <div class="flex-grow mb-4 md:mb-0">
+                            <h2 class="text-2xl font-extrabold text-red-600 mb-2 christmas-title">${date.date}</h2>
+                            <ul class="space-y-1">
+                                ${activitiesHtml}
+                            </ul>
+                        </div>
+                        <div class="flex-shrink-0">
+                            <label class="flex items-center space-x-3 cursor-pointer">
+                                <input type="checkbox" data-id="${date.id}" class="custom-checkbox" ${isCompleted ? 'checked' : ''} onchange="window.app.toggleDateCompletion(this.dataset.id, this.checked)">
+                                <span class="font-semibold ${isCompleted ? 'text-green-700' : 'text-gray-600'}">
+                                    ${isCompleted ? 'Date Completed! ✅' : 'Mark Complete'}
+                                </span>
+                            </label>
+                        </div>
+                    `;
+                    container.appendChild(dateCard);
+                });
+            },
+
+            toggleDateCompletion: async function(dateId, isChecked) {
+                if (!this.scheduleRef) {
+                    this.showModal("Cannot save status. Database connection failed.");
+                    return;
+                }
+
+                // Optimistically update local status
+                this.completionStatus[dateId] = isChecked;
+                this.renderCalendar();
+                this.calculateProgress();
+
+                try {
+                    const { setDoc } = window.firebase;
+                    // Update the entire status object in Firestore
+                    await setDoc(this.scheduleRef, { status: this.completionStatus }, { merge: true });
+                } catch (error) {
+                    console.error("Error updating document:", error);
+                    // Revert optimistic update if save fails
+                    this.completionStatus[dateId] = !isChecked; 
+                    this.renderCalendar();
+                    this.calculateProgress();
+                    this.showModal("Failed to save progress to the server. Please try again.");
+                }
+            },
+
+            calculateProgress: function() {
+                const totalDates = this.dateSchedule.length;
+                const completedDates = Object.values(this.completionStatus).filter(status => status === true).length;
+                const percentage = totalDates > 0 ? Math.round((completedDates / totalDates) * 100) : 0;
+
+                const progressBar = document.getElementById('progress-bar');
+                const progressText = document.getElementById('progress-text');
+
+                progressBar.style.width = `${percentage}%`;
+                progressText.textContent = `${percentage}% Complete (${completedDates}/${totalDates})`;
+            },
+
+            showFinalMessage: function() {
+                document.getElementById('final-button').classList.add('hidden');
+                document.getElementById('final-message').classList.remove('hidden');
+            },
+
+            showModal: function(message) {
+                document.getElementById('modal-text').textContent = message;
+                document.getElementById('modal').classList.remove('hidden');
+            },
+
+            updateLoadingStatus: function(message) {
+                 document.getElementById('loading-status').textContent = message;
             }
         };
-
-        // Start initialization
-        window.onload = initApp;
-
-        // --- FINALE BUTTON LOGIC ---
-        document.getElementById('finale-button').addEventListener('click', () => {
-            // Show the custom modal message
-            document.getElementById('modal-message').classList.remove('hidden');
+        
+        // Expose app functions to the global window object for use in inline HTML handlers
+        window.app = app;
+        
+        // Initialize the app on load
+        document.addEventListener('DOMContentLoaded', () => {
+             app.initFirebase();
         });
-
     </script>
 </body>
 </html>
